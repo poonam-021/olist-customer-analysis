@@ -1,0 +1,161 @@
+// =====================================================================
+// Olist Customer Retention & Experience Analysis
+// Power BI DAX measures (set 1: Executive Overview)
+// Author: Poonam Rout
+//
+// BEFORE YOU PASTE: rename the loaded tables in Power BI to
+//   Orders   (was: public vw_order_summary)
+//   RFM      (was: public vw_customer_rfm)
+//   Items    (was: public order_items)
+//   Products (was: public products)
+//   Sellers  (was: public sellers)
+//   Payments (was: public order_payments)
+//
+// HOW TO ADD EACH MEASURE: Home > New measure, paste ONE measure at a
+// time (the line starting with the measure name), press Enter.
+//
+// Orders has ONE ROW PER DELIVERED ORDER, so COUNTROWS(Orders) = orders.
+// =====================================================================
+
+
+// ---- Core KPIs ------------------------------------------------------
+
+Total Revenue = SUM ( Orders[items_revenue] )
+
+Total Orders = COUNTROWS ( Orders )
+
+Unique Customers = DISTINCTCOUNT ( Orders[customer_unique_id] )
+
+Avg Order Value = DIVIDE ( [Total Revenue], [Total Orders] )
+
+Avg Review Score = AVERAGE ( Orders[review_score] )
+
+Avg Delivery Days = AVERAGE ( Orders[delivery_days] )
+
+
+// ---- Delivery ---------------------------------------------------------
+// AVERAGE ignores blanks, so this equals late orders / delivered orders.
+// Format the measure as Percentage with 2 decimals.
+
+Late Delivery % = AVERAGE ( Orders[is_late] )
+
+
+// ---- Retention --------------------------------------------------------
+// A repeat customer has 2 or more delivered orders inside the current filter.
+// Format Repeat Rate % as Percentage with 2 decimals.
+
+Repeat Customers =
+COUNTROWS (
+    FILTER (
+        VALUES ( Orders[customer_unique_id] ),
+        CALCULATE ( COUNTROWS ( Orders ) ) >= 2
+    )
+)
+
+Repeat Rate % = DIVIDE ( [Repeat Customers], [Unique Customers] )
+
+
+// ---- Satisfaction and revenue at risk ----------------------------------
+// NOTE: in DAX a blank review would count as "<= 2", so blanks are excluded
+// explicitly. This matches the SQL rule (orders with no review are not low).
+
+Low Review % =
+DIVIDE (
+    CALCULATE ( COUNTROWS ( Orders ), Orders[review_score] IN { 1, 2 } ),
+    CALCULATE ( COUNTROWS ( Orders ), Orders[review_score] <> BLANK () )
+)
+
+Revenue at Risk =
+CALCULATE (
+    SUM ( Orders[items_revenue] ),
+    FILTER (
+        Orders,
+        Orders[is_late] = 1
+            || ( NOT ISBLANK ( Orders[review_score] ) && Orders[review_score] <= 2 )
+    )
+)
+
+Revenue at Risk % = DIVIDE ( [Revenue at Risk], [Total Revenue] )
+
+
+// =====================================================================
+// CHECK YOUR NUMBERS (with no slicers selected). They must match SQL:
+//   Total Revenue      13,221,498.11
+//   Total Orders       96,478
+//   Unique Customers   93,358
+//   Avg Order Value    137.04
+//   Avg Review Score   4.16
+//   Avg Delivery Days  12.1
+//   Late Delivery %    6.77%
+//   Repeat Customers   2,801
+//   Repeat Rate %      3.00%
+//   Revenue at Risk    2,329,193.60
+//   Revenue at Risk %  17.62%
+// =====================================================================
+
+
+// =====================================================================
+// SET 2: Page 2 (Customer Segments). Add these to the RFM table.
+// =====================================================================
+
+Segment Customers = COUNTROWS ( RFM )
+
+Segment Revenue = SUM ( RFM[monetary] )
+
+% of Customers = DIVIDE ( [Segment Customers], CALCULATE ( [Segment Customers], ALL ( RFM ) ) )
+
+% of Revenue = DIVIDE ( [Segment Revenue], CALCULATE ( [Segment Revenue], ALL ( RFM ) ) )
+
+Avg Recency Days = AVERAGE ( RFM[recency_days] )
+
+Avg Spend = DIVIDE ( [Segment Revenue], [Segment Customers] )
+
+
+// =====================================================================
+// SET 3: Page 3 (Delivery and Satisfaction)
+// Calculated COLUMNS (Table tools > New column) and measures.
+// =====================================================================
+
+// Column on the orders table
+Delay Bucket =
+SWITCH (
+    TRUE (),
+    ISBLANK ( orders[delay_days] ), BLANK (),
+    orders[delay_days] <= -7, "1. Early 7+ days",
+    orders[delay_days] <= 0, "2. Early 0-6 days",
+    orders[delay_days] <= 3, "3. Late 1-3 days",
+    orders[delay_days] <= 7, "4. Late 4-7 days",
+    "5. Late 8+ days"
+)
+
+// Column on the orders table
+Delivery Status = IF ( ISBLANK ( orders[is_late] ), BLANK (), IF ( orders[is_late] = 1, "Late", "On time" ) )
+
+// Column on the items table (first item of each order only)
+Seller Location = IF ( items[order_item_id] <> 1, BLANK (), IF ( RELATED ( sellers[seller_state] ) = RELATED ( orders[customer_state] ), "Same state", "Different state" ) )
+
+Late Orders = CALCULATE ( COUNTROWS ( orders ), orders[is_late] = 1 )
+
+Reviewed Orders = CALCULATE ( COUNTROWS ( orders ), orders[review_score] <> BLANK () )
+
+
+// =====================================================================
+// SET 4: Page 4 (Products and Payments)
+// Needs the SQL view vw_first_order_category, loaded as table FirstCat.
+// =====================================================================
+
+Category Revenue = CALCULATE ( SUM ( items[price] ), FILTER ( items, NOT ISBLANK ( RELATED ( orders[order_id] ) ) ) )
+
+First Order Customers = COUNTROWS ( FirstCat )
+
+Repeaters = SUM ( FirstCat[is_repeat] )
+
+Repeat Rate by First Category = DIVIDE ( [Repeaters], [First Order Customers] )
+
+Payment Orders = DISTINCTCOUNT ( payments[order_id] )
+
+Avg Installments = AVERAGE ( payments[payment_installments] )
+
+// Optional: share of orders by payment method (can exceed 100% in total,
+// because an order paid with two methods counts under each).
+Payment Share % = DIVIDE ( [Payment Orders], CALCULATE ( [Payment Orders], ALL ( payments[payment_type] ) ) )
