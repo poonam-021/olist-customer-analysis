@@ -1,0 +1,6 @@
+hypothesis,test,statistic,p_value,effect_size,decision
+H1: late and on-time orders have the same review score,Mann-Whitney U,103305546.0,< 0.001,rank-biserial = -0.64,Reject H0
+H2: review score is unrelated to delivery delay,Spearman correlation,-0.176,< 0.001,rho = -0.18,Reject H0
+H3: repeat and one-time customers have the same first-order value,Mann-Whitney U,121729404.0,< 0.001,rank-biserial = -0.04,Reject H0
+H4: late first order does not change repeat purchase rate,Two-proportion z-test,-2.26,0.024,difference = -0.50 pp,Reject H0
+H5: first-order review score is unrelated to repeat purchase,Chi-square,8.05,0.090,repeat rate 2.8% to 3.1% across scores,Fail to reject H0

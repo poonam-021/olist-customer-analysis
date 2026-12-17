@@ -1,0 +1,9 @@
+segment,customers,revenue,avg_recency_days,avg_spend,pct_customers,pct_revenue
+Recent Big Spenders,14481,3867673.08,92.22,267.09,15.51,29.25
+Lapsed Big Spenders,13792,3817611.14,395.06,276.8,14.77,28.87
+Mid-term One-time,18064,2347234.22,220.47,129.94,19.35,17.75
+Lost One-time,22559,1257986.93,395.7,55.76,24.16,9.51
+Recent One-time,21661,1202583.99,90.12,55.52,23.2,9.1
+Champions,1201,325157.75,89.08,270.74,1.29,2.46
+Loyal Repeat,1164,298158.05,265.24,256.15,1.25,2.26
+At Risk Repeat,436,105092.95,465.06,241.04,0.47,0.79
